@@ -108,9 +108,6 @@ function _build_shared_library(extract_dir)
     elseif os == :apple
         output = joinpath(LIB_DIR, "libpensdp.dylib")
         libgfortran_mac = joinpath(lib_src, "libgfortran_mac.a")
-        # PENSDP uses the LP64 Fortran BLAS and LAPACK symbols. Link them
-        # against OpenBLAS32 instead of the system Accelerate framework.
-        libopenblas = OpenBLAS32_jll.libopenblas_path
         # `libgfortran_mac.a` references libquadmath (`_strtoflt128`,
         # `_quadmath_snprintf`, ...) and the libgcc soft-float helpers
         # (`___multf3`, `___subtf3`, ...) used for `long double` arithmetic.
@@ -121,7 +118,7 @@ function _build_shared_library(extract_dir)
                    -Wl,-force_load,$(libpensdp_a)
                    $(libgfortran_mac)
                    -lquadmath
-                   $(libopenblas) -Wl,-rpath,$(dirname(libopenblas))
+                   -framework Accelerate
                    -lpthread`
         @info "Linking shared library" cmd
         run(cmd)

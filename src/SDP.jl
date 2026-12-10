@@ -57,6 +57,29 @@ function pensdp(
     @assert length(ai_val) == sum(ai_nzs)
     @assert length(ai_col) == sum(ai_nzs)
     @assert length(ai_row) == sum(ai_nzs)
+    if mconstr == 1 && ai_idx != 0:vars
+        # The native single-block fast path indexes matrices by variable
+        # number. Include zero matrices for any missing coefficient blocks
+        # (including the constant block) without changing the nonzero data.
+        if !issorted(ai_idx)
+            # Keep each block's entries together when ordering the blocks.
+            offsets = cumsum(vcat(0, ai_nzs))
+            entries = Int[]
+            for i in sortperm(ai_idx)
+                append!(entries, (offsets[i] + 1):offsets[i+1])
+            end
+            ai_val = ai_val[entries]
+            ai_col = ai_col[entries]
+            ai_row = ai_row[entries]
+        end
+        full_nzs = zeros(Cint, vars + 1)
+        for (i, nz) in zip(ai_idx, ai_nzs)
+            full_nzs[i + 1] = nz
+        end
+        ai_dim = Cint[vars + 1]
+        ai_idx = collect(Cint, 0:vars)
+        ai_nzs = full_nzs
+    end
     # PENSDP exposes 15 integer options; pad the trailing 3 with the defaults
     # documented in `Pensdp2.2/c/driver_sdp_c.c` when only the 12 PENBMI-common
     # options are provided.

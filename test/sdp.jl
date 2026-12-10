@@ -84,6 +84,37 @@ function test_moi_sdp()
     @test MOI.get(optimizer, MOI.PrimalStatus()) == MOI.FEASIBLE_POINT
 end
 
+function test_single_matrix_constraint_with_missing_coefficient()
+    # Minimize t subject to x ≤ t and xI ⪰ I. There is no matrix block for t.
+    ioptions = copy(Penopt.DEFAULT_IOPTIONS)
+    ioptions[4] = 0  # No output.
+    ioptions[11] = 0  # No DIMACS error measures.
+    for (ai_idx, ai_val) in (
+        (Cint[0, 2], Cdouble[1, 1, -1, -1]),
+        (Cint[2, 0], Cdouble[-1, -1, 1, 1]),
+    )
+        fx, _, _, _, _, info = Penopt.pensdp(
+            Cint[2],
+            zeros(Cdouble, 2),
+            Cdouble[1, 0],
+            Cdouble[0],
+            Cint[2],
+            Cint[0, 1],
+            Cdouble[-1, 1],
+            Cint[2],
+            ai_idx,
+            Cint[2, 2],
+            ai_val,
+            Cint[0, 1, 0, 1],
+            Cint[0, 1, 0, 1],
+            ioptions,
+        )
+        @test info == 0
+        @test fx ≈ 1.0 atol = 1e-5
+    end
+    return
+end
+
 function runtests()
     for name in names(@__MODULE__; all = true)
         if startswith("$(name)", "test_")
